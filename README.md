@@ -103,6 +103,23 @@ version: ${__PY__:mypackage.__version__}
 fallback: ${__PY__:maybe_missing.attr=1.0.0}   # default if the import fails
 ```
 
+### Text from files
+
+Long or formatted text, such as AI prompts in Markdown, can live in its own
+file and be read in as a plain string value:
+
+```yaml
+prompts:
+  system: ${__FILE__:prompts/system.md}            # the whole file, as is
+  intro: "Hi ${user}! ${__FILE__:prompts/intro.txt}"
+  extra: ${__FILE__:prompts/extra.md=}             # default ('' here) if the file is missing
+```
+
+The path is relative to the config file the tag is written in (also inside
+included and extended files) and can't contain spaces, `=` or `}`. A missing file
+without a default raises `AllConfFileNotFoundError`. The file's text is used
+exactly as it is: any `${...}` in it is not resolved.
+
 ### Secrets (Fidelius)
 
 `${__FID__:...}` tags fetch secrets through the optional
@@ -141,8 +158,8 @@ allconf-render prod.yaml -o rendered.yaml
 allconf-stubber types.yaml -o cfg_stub.py
 ```
 
-`allconf-render` leaves `__ENV__`, `__FID__` and `__PY__` expressions
-unresolved so the output can be resolved later (it was built to generate
+`allconf-render` reads in `__FILE__` texts but leaves `__ENV__`, `__FID__`
+and `__PY__` expressions unresolved so the output can be resolved later (it was built to generate
 Kubernetes manifests). The stubber turns descriptor files such as
 
 ```yaml

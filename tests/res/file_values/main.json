@@ -1,0 +1,3 @@
+{
+  "prompt": "${__FILE__:prompts/short.txt}"
+}
