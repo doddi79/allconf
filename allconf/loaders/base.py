@@ -12,14 +12,11 @@ log = logging.getLogger(__file__)
 
 
 _VAR_PATTERN = re.compile(r'\$\{(?P<var>(?:[^=}\s]+)(?:!?=[^}]*)?)}')
-_FILE_PREFIX = '__FILE__:'
-
-
-def _is_file_key(key: str) -> bool:
-    return key.startswith(_FILE_PREFIX)
 
 
 class BaseLoader(IAllConfLoader, abc.ABC):
+    _FILE_PREFIX = '__FILE__:'
+
     def __init__(self):
         self._file_name = ''
         self._file_path = ''
@@ -182,13 +179,13 @@ class BaseLoader(IAllConfLoader, abc.ABC):
         # File contents wait for the other tags in the same value. If some of
         # those can't be resolved, insert the files anyway.
         for location, value in list(self._unresolved.items()):
-            if any(_is_file_key(m.group(1)) for m in _VAR_PATTERN.finditer(value)):
+            if any(self._is_file_key(m.group(1)) for m in _VAR_PATTERN.finditer(value)):
                 new_value = self._insert_files(value, location)
                 iters.nested_set(self._data, location, new_value)
                 self._file_values.add(location)
                 # Keep the original value (without the file text) only if it
                 # has a required tag, for the error below
-                if not any(not _is_file_key(m.group(1)) and m.group(1).strip().endswith('!=')
+                if not any(not self._is_file_key(m.group(1)) and m.group(1).strip().endswith('!=')
                            for m in _VAR_PATTERN.finditer(value)):
                     del self._unresolved[location]
 
@@ -315,7 +312,7 @@ class BaseLoader(IAllConfLoader, abc.ABC):
         has_files = False
         rescan = False
         for match in list(_VAR_PATTERN.finditer(value))[::-1]:
-            if _is_file_key(match.group(1)):
+            if self._is_file_key(match.group(1)):
                 # Inserted last (below), so the file's text is never scanned
                 # for tags
                 has_files = True
@@ -340,7 +337,7 @@ class BaseLoader(IAllConfLoader, abc.ABC):
             if path_key not in self._file_bases:
                 self._file_bases[path_key] = self._file_path
             if not unresolved and not self._skip_resolve and not any(
-                    not _is_file_key(m.group(1)) for m in _VAR_PATTERN.finditer(value)):
+                    not self._is_file_key(m.group(1)) for m in _VAR_PATTERN.finditer(value)):
                 value = self._insert_files(value, path_key)
                 self._file_values.add(path_key)
                 self._resolve_count += 1
@@ -433,6 +430,11 @@ class BaseLoader(IAllConfLoader, abc.ABC):
             self._resolve_count += 1
         return val
 
+    @staticmethod
+    def _is_file_key(key: str) -> bool:
+        """True if the tag key is a `__FILE__:` tag."""
+        return key.startswith(BaseLoader._FILE_PREFIX)
+
     def _is_file_value_ref(self, key: str) -> bool:
         """True if the tag key is a plain reference to a key holding file text."""
         return tuple(key.split('=', 1)[0].rstrip('!').split('.')) in self._file_values
@@ -442,7 +444,7 @@ class BaseLoader(IAllConfLoader, abc.ABC):
         that file, as is. The other tags in the value are left alone."""
         base = self._file_bases.get(path_key, self._file_path)
         for match in list(_VAR_PATTERN.finditer(value))[::-1]:
-            if _is_file_key(match.group(1)):
+            if self._is_file_key(match.group(1)):
                 text = self._read_file_tag(match.group(1), base)
                 if match.start() == 0 and match.end() == len(value):
                     return text
@@ -453,7 +455,7 @@ class BaseLoader(IAllConfLoader, abc.ABC):
         """Reads the file of a `__FILE__:path[=default]` tag key. A relative
         path is relative to `base`. A missing file gives the default, or raises
         `AllConfFileNotFoundError` when there is none."""
-        file_name = key[len(_FILE_PREFIX):]
+        file_name = key[len(self._FILE_PREFIX):]
         default = None
         if '=' in file_name:
             file_name, default = file_name.split('=', 1)
