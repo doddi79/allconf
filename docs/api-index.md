@@ -1,7 +1,7 @@
 # allconf Public API Index
 
 - Distribution: `allconf` (PyPI) — Import: `allconf`
-- Covers: version **4.0.2** (the public API is unchanged since 4.0.0)
+- Covers: version **4.1.0**
 - Depends on: `batutils >=2,<3` (see its [API index](https://github.com/doddi79/batutils/blob/main/docs/api-index.md)), `PyYAML`. Optional extra `allconf[fidelius]` for secret lookup.
 - Longer feature walkthrough (may be dated, still says "alviss" in places): [_OLD_README.md](../_OLD_README.md)
 - Console scripts: `allconf-render`, `allconf-stubber` (see [CLI](#cli))
@@ -22,6 +22,7 @@ object that never raises on missing keys.
 | Inherit from a base config file / merge in extra files | `__extends__`, `__include__` keys | [File syntax](#config-file-syntax) |
 | Reference another value, env var, Python attribute or secret | `${a.b}`, `${__ENV__:X}`, `${__PY__:mod.attr}`, `${__FID__:...}` | [File syntax](#config-file-syntax) |
 | Require an env var to be set | `${__ENV__:NAME!=}` | [File syntax](#config-file-syntax) |
+| Use a text file's contents (e.g. a Markdown prompt) as a value | `${__FILE__:prompts/system.md}` | [File syntax](#config-file-syntax) |
 | Get the resolved config as one flat file (e.g. for Kubernetes manifests) | `render_load`, `SimpleStaticRenderer`, `allconf-render` | [Rendering](#rendering) |
 | Debug what the file parses to, as a plain dict | `raw_load(path)` | [Loading](#loading) |
 | Generate typed Python stub classes for IDE autocompletion | `SimpleStubMaker`, `allconf-stubber` | [Stub generation](#stub-generation) |
@@ -41,7 +42,7 @@ so `quickloader.BaseConfig`, `quickloader.autoload`, etc. all work.
 |-----------|-------------------|
 | `autoload(file_name: str, encoding='utf-8') -> BaseConfig` | Loads and fully resolves a `.json`, `.yaml` or `.yml` file (extends, includes, references, env, Fidelius, py-inject). Always returns a plain `BaseConfig`, even if you wanted a `SingletonConfig`: call `.load(**cfg.as_dict(unmaksed=True))` on a singleton to transfer |
 | `raw_load(file_name, skip_env_loading=False, skip_fidelius=False, skip_py_inject=False, encoding='utf-8') -> dict` | Same parsing, returns the plain dict (unmasked) |
-| `render_load(file_name, skip_env_loading=True, skip_fidelius=True, skip_py_inject=True, encoding='utf-8') -> str` | Resolved config re-serialized in the **same format as the source file**. Note the defaults are inverted: env, Fidelius and `__PY__` expressions are **left unresolved** in the output |
+| `render_load(file_name, skip_env_loading=True, skip_fidelius=True, skip_py_inject=True, encoding='utf-8') -> str` | Resolved config re-serialized in the **same format as the source file**. Note the defaults are inverted: env, Fidelius and `__PY__` expressions are **left unresolved** in the output (`__FILE__` texts are read in) |
 | `guess_loader_class(file_name) -> Type[IAllConfLoader]` | Chooses the loader by extension. Raises `AllConfUnknownFileTypeError` for anything but `.json`, `.yaml`, `.yml` |
 
 Loader classes (rarely needed directly): `JsonFileConfigLoader`, `YamlFileConfigLoader`
@@ -88,6 +89,8 @@ Supported in `.yaml` / `.json`. Special keys start with `__`. Relative paths res
 | `${__ENV__:NAME=default}` | Environment variable with default |
 | `${__ENV__:NAME!=}` | **Required** environment variable. If unset/empty, load raises `AllConfSyntaxError` (message "Required variable config value(s) unresolved") |
 | `${__PY__:package.module.attr}` | Inject a Python importable value. `${__PY__:mod.attr=default}` falls back to `default` if the import fails |
+| `${__FILE__:path}` | The whole text of the file, as is (`${...}` in it is **not** resolved). Path relative to the file the tag is in; no spaces, `=` or `}`. Mixed into a longer string it is inserted after the other tags there resolve. Missing file raises `AllConfFileNotFoundError` |
+| `${__FILE__:path=default}` | Same, with `default` if the file doesn't exist |
 | `${__FID__:...}` | Fidelius secret reference, see [Fidelius](#fidelius-secrets) |
 | `__fidelius__: {ALVISS_FIDELIUS_MODE: ..., kwargs: {...}}` | In-file Fidelius configuration |
 

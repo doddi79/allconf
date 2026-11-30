@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.1.0] - 2026-11-30
+
+### Added
+
+- `${__FILE__:path}` value tags put the text of a file (e.g. a Markdown prompt) into a config value, as is. The path is
+  relative to the config file the tag is in, `${__FILE__:path=default}` gives a default for a missing file, and the
+  tag can be mixed into a longer string. `${...}` inside the file's text is not resolved.
+
+### Fixed
+
+- A dotted key with a string value (`a.b: text`) was loaded twice, so its tags were scanned twice.
+
+
 ## [4.0.2] - 2026-11-13
 
 ### Fixed

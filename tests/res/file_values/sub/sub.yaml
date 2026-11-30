@@ -1,0 +1,3 @@
+from_sub:
+  text: ${__FILE__:sub_text.md}
+  mixed: "${name} says ${__FILE__:sub_text.md}"

@@ -1,0 +1,8 @@
+name: Acme
+prompts:
+  system: ${__FILE__:prompts/system.md}
+  greeting: "Hello ${name}! ${__FILE__:prompts/short.txt}"
+  missing: ${__FILE__:prompts/nope.md=No prompt}
+  copy: ${prompts.system}
+dotted.prompt: ${__FILE__:prompts/system.md}
+__include__: sub/sub.yaml
